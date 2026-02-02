@@ -22,7 +22,7 @@ export function AuthButton() {
   const auth = useFirebaseAuth();
 
   if (loading) {
-    return <Skeleton className="w-24 h-9" />;
+    return <Skeleton className="w-10 h-10 sm:w-40" />;
   }
 
   if (user && !user.isAnonymous) {
@@ -51,9 +51,15 @@ export function AuthButton() {
   }
 
   return (
-    <Button onClick={() => signInWithGoogle(auth)}>
-      <Image src="/google-icon.svg" alt="Google" width={16} height={16} className="mr-2" />
-      Sign in with Google
-    </Button>
+    <div className="flex">
+      <Button onClick={() => signInWithGoogle(auth)} className="hidden sm:flex">
+        <Image src="/google-icon.svg" alt="Google" width={16} height={16} className="mr-2" />
+        Sign in with Google
+      </Button>
+      <Button onClick={() => signInWithGoogle(auth)} size="icon" variant="ghost" className="flex sm:hidden">
+        <Image src="/google-icon.svg" alt="Google" width={20} height={20} />
+        <span className="sr-only">Sign in with Google</span>
+      </Button>
+    </div>
   );
 }

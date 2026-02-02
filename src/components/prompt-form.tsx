@@ -143,7 +143,7 @@ export function PromptForm({onSubmit, isLoading}: PromptFormProps) {
           />
         </div>
 
-        <div className="flex justify-start">
+        <div className="flex justify-center md:justify-start">
           <Button type="submit" disabled={isLoading} size="lg">
             <Wand2 className="mr-2" />
             {isLoading ? 'Refining...' : 'Refine Prompt'}

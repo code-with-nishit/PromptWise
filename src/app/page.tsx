@@ -136,7 +136,7 @@ export default function Home() {
                       <h1 className="text-3xl font-bold tracking-tighter font-headline sm:text-4xl md:text-5xl">
                         Refine Your AI Prompts
                       </h1>
-                      <p className="text-muted-foreground md:text-xl/relaxed">
+                      <p className="text-lg text-muted-foreground md:text-xl/relaxed">
                         Transform vague ideas into powerful, high-quality prompts for any LLM.
                       </p>
                     </div>
