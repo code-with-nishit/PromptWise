@@ -11,7 +11,7 @@ import {Textarea} from '@/components/ui/textarea';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select';
 
 const formSchema = z.object({
-  rawPrompt: z.string().min(10, "Prompt must be at least 10 characters long.").max(2000),
+  rawPrompt: z.string().min(10, "Prompt must be at least 10 characters long.").max(20000),
   promptType: z.string({required_error: "Please select a prompt type."}),
   desiredOutputFormat: z.string().optional(),
   tone: z.string().optional(),
