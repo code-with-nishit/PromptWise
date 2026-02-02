@@ -1,0 +1,137 @@
+/**
+ * # Firestore Security Rules
+ *
+ * ## Core Philosophy
+ * This ruleset enforces a strict user-ownership model. All data is private and
+ * belongs to the user who created it. There is no public or shared data. All
+ * operations, including reads, require user authentication. Anonymous users are
+ * treated as regular signed-in users for the purpose of owning their own data.
+ *
+ * ## Data Structure
+ * Data is organized hierarchically within a user's data tree. All user-specific
+ * content, such as 'prompts', is stored in a subcollection under their unique
+ * user document: `/users/{userId}/prompts/{promptId}`. This path-based ownership
+ * model is the foundation of the security logic.
+ *
+ * ## Key Security Decisions
+ * - **Default Deny**: Access is denied by default. All permissions must be
+ *   explicitly granted.
+ * - **Authentication Required**: No data can be read or written without a valid
+ *   authentication token (`request.auth != null`), which supports both standard
+ *   and anonymous sign-in providers.
+ * - **Strict Ownership**: Users can only access documents within their own data
+ *   tree (i.e., where the path's `{userId}` wildcard matches their UID).
+ * - **No User Listing**: Listing documents in the top-level `/users` collection
+ *   is explicitly forbidden to protect user privacy.
+ *
+ * ## Denormalization for Authorization
+ * To ensure simple, fast, and secure rules, authorization data is denormalized.
+ * The `Prompt` documents, located at `/users/{userId}/prompts/{promptId}`, contain
+ * a `userId` field. The rules validate on creation that this internal field
+ * matches the `userId` from the path, ensuring relational integrity and preventing
+ * a document from being created in the wrong user's data tree. This field is then
+ * enforced as immutable on updates.
+ *
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ----------------------------------------------------------------------
+    // Helper Functions
+    // ----------------------------------------------------------------------
+
+    /**
+     * Checks if the user is authenticated, including anonymous users.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Verifies if the currently authenticated user's UID matches the
+     * provided userId, establishing document ownership.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * A robust check for update/delete operations, ensuring the user is the
+     * owner AND the document already exists.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * On create, validates that the new User document's internal `id` field
+     * matches the document's ID from the path.
+     */
+    function isCreatingValidUser(userId) {
+      return request.resource.data.id == userId;
+    }
+
+    /**
+     * On update, validates that the User document's internal `id` field
+     * is immutable.
+     */
+    function isUpdatingValidUser() {
+      return request.resource.data.id == resource.data.id;
+    }
+
+    /**
+     * On create, validates relational integrity for a new Prompt document.
+     * Ensures the internal `userId` and `id` fields match the path parameters.
+     */
+    function isCreatingValidPrompt(userId, promptId) {
+      let data = request.resource.data;
+      return data.userId == userId && data.id == promptId;
+    }
+
+    /**
+     * On update, ensures critical relational fields (`userId` and `id`) on a
+     * Prompt document are immutable.
+     */
+    function isUpdatingValidPrompt() {
+      let newData = request.resource.data;
+      let oldData = resource.data;
+      return newData.userId == oldData.userId && newData.id == oldData.id;
+    }
+
+
+    // ----------------------------------------------------------------------
+    // Collection Rules
+    // ----------------------------------------------------------------------
+
+    /**
+     * @description Controls access to a user's own profile document.
+     * @path /users/{userId}
+     * @allow (get/create/update/delete) A user (auth.uid='user123') to manage their own document at `/users/user123`.
+     * @deny (get/list/write) A user (auth.uid='user456') from accessing `/users/user123`. Listing all users is forbidden.
+     * @principle Restricts access to a user's own data tree and allows for self-creation of their root document.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false; // Disallow listing all users for privacy.
+      allow create: if isOwner(userId) && isCreatingValidUser(userId);
+      allow update: if isExistingOwner(userId) && isUpdatingValidUser();
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to prompts, which are private to the user who created them.
+     * @path /users/{userId}/prompts/{promptId}
+     * @allow (get/list/create/update/delete) A user (auth.uid='user123') to manage prompts under `/users/user123/prompts/...`.
+     * @deny (any) A user (auth.uid='user456') from accessing any prompt under `/users/user123/prompts/...`.
+     * @principle Enforces document ownership for all operations based on the document's path.
+     */
+    match /users/{userId}/prompts/{promptId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId); // Allow owner to list their own prompts.
+      allow create: if isOwner(userId) && isCreatingValidPrompt(userId, promptId);
+      allow update: if isExistingOwner(userId) && isUpdatingValidPrompt();
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+}
