@@ -3,8 +3,8 @@
 import Image from 'next/image';
 import {CircleUser, LogOut} from 'lucide-react';
 
-import {useAuth} from '@/hooks/use-auth';
-import {signInWithGoogle, signOutUser} from '@/lib/firebase';
+import {useUser, useAuth as useFirebaseAuth} from '@/firebase';
+import {signInWithGoogle, signOutUser} from '@/lib/auth';
 import {Button} from '@/components/ui/button';
 import {Avatar, AvatarFallback, AvatarImage} from '@/components/ui/avatar';
 import {
@@ -18,7 +18,8 @@ import {
 import {Skeleton} from './ui/skeleton';
 
 export function AuthButton() {
-  const {user, loading} = useAuth();
+  const {user, isUserLoading: loading} = useUser();
+  const auth = useFirebaseAuth();
 
   if (loading) {
     return <Skeleton className="w-24 h-9" />;
@@ -40,7 +41,7 @@ export function AuthButton() {
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>{user.displayName || 'My Account'}</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={signOutUser}>
+          <DropdownMenuItem onClick={() => signOutUser(auth)}>
             <LogOut className="mr-2 h-4 w-4" />
             <span>Log out</span>
           </DropdownMenuItem>
@@ -50,7 +51,7 @@ export function AuthButton() {
   }
 
   return (
-    <Button onClick={signInWithGoogle}>
+    <Button onClick={() => signInWithGoogle(auth)}>
       <Image src="/google-icon.svg" alt="Google" width={16} height={16} className="mr-2" />
       Sign in with Google
     </Button>

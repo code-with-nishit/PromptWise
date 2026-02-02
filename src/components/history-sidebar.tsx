@@ -1,8 +1,8 @@
 "use client";
 
 import {useEffect, useState} from 'react';
-import type {User} from 'firebase/auth';
-import {getPromptHistoryStream} from '@/lib/firebase';
+import {useUser, useFirebase} from '@/firebase';
+import {getPromptHistoryStream} from '@/lib/prompts';
 import type {Prompt} from '@/types';
 import {
   Sidebar,
@@ -15,19 +15,19 @@ import {
 } from '@/components/ui/sidebar';
 
 type HistorySidebarProps = {
-  user: User | null;
-  authLoading: boolean;
   onSelect: (item: Prompt) => void;
 };
 
-export function HistorySidebar({user, authLoading, onSelect}: HistorySidebarProps) {
+export function HistorySidebar({onSelect}: HistorySidebarProps) {
+  const {user, isUserLoading: authLoading} = useUser();
+  const {firestore} = useFirebase();
   const [history, setHistory] = useState<Prompt[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (user) {
+    if (user && firestore) {
       setLoading(true);
-      const unsubscribe = getPromptHistoryStream(user.uid, (newHistory) => {
+      const unsubscribe = getPromptHistoryStream(firestore, user.uid, (newHistory) => {
         setHistory(newHistory);
         setLoading(false);
       });
@@ -36,7 +36,7 @@ export function HistorySidebar({user, authLoading, onSelect}: HistorySidebarProp
       setHistory([]);
       setLoading(false);
     }
-  }, [user, authLoading]);
+  }, [user, authLoading, firestore]);
 
   return (
     <Sidebar>

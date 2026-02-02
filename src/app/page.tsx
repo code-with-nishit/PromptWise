@@ -3,8 +3,8 @@
 import {useCallback, useState} from 'react';
 import {useRouter} from 'next/navigation';
 import type {User} from 'firebase/auth';
-import {addPromptToHistory} from '@/lib/firebase';
-import {useAuth} from '@/hooks/use-auth';
+import {addPromptToHistory} from '@/lib/prompts';
+import {useUser, useFirebase} from '@/firebase';
 import type {Prompt} from '@/types';
 import {refineUserPrompt} from '@/ai/flows/refine-user-prompt';
 import {showOutputQualityDifference} from '@/ai/flows/show-output-quality-difference';
@@ -26,7 +26,8 @@ type PromptFormData = {
 };
 
 export default function Home() {
-  const {user, loading: authLoading} = useAuth();
+  const {user, isUserLoading: authLoading} = useUser();
+  const {firestore} = useFirebase();
   const router = useRouter();
   const {toast} = useToast();
 
@@ -44,6 +45,10 @@ export default function Home() {
       toast({title: 'Authentication Error', description: 'Please sign in to refine prompts.', variant: 'destructive'});
       return;
     }
+    if (!firestore) {
+        toast({title: 'Database Error', description: 'Firestore is not available.', variant: 'destructive'});
+        return;
+    }
 
     setIsLoadingRefine(true);
     setOptimizedPrompt('');
@@ -54,7 +59,7 @@ export default function Home() {
       const result = await refineUserPrompt(data);
       setOriginalPrompt(data.rawPrompt);
       setOptimizedPrompt(result.refinedPrompt);
-      await addPromptToHistory(user.uid, {
+      addPromptToHistory(firestore, user.uid, {
         originalPrompt: data.rawPrompt,
         optimizedPrompt: result.refinedPrompt,
         promptType: data.promptType,
@@ -121,8 +126,6 @@ export default function Home() {
           <HistorySidebar
             onSelect={handleHistorySelect}
             key={historyKey}
-            user={user}
-            authLoading={authLoading}
           />
           <SidebarInset>
             <main className="flex-1 overflow-y-auto">
