@@ -9,10 +9,14 @@ import {
 
 const googleProvider = new GoogleAuthProvider();
 
-export const signInWithGoogle = (auth: Auth) => {
-  signInWithPopup(auth, googleProvider).catch((error) => {
+export const signInWithGoogle = async (auth: Auth) => {
+  try {
+    await signInWithPopup(auth, googleProvider);
+  } catch (error) {
+    // Re-throw the error so the caller can handle it and show a toast.
     console.error("Error signing in with Google: ", error);
-  });
+    throw error;
+  }
 };
 
 export const signOutUser = (auth: Auth) => {

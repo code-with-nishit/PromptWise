@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import {CircleUser, LogOut} from 'lucide-react';
+import {useToast} from '@/hooks/use-toast';
 
 import {useUser, useAuth as useFirebaseAuth} from '@/firebase';
 import {signInWithGoogle, signOutUser} from '@/lib/auth';
@@ -20,9 +21,30 @@ import {Skeleton} from './ui/skeleton';
 export function AuthButton() {
   const {user, isUserLoading: loading} = useUser();
   const auth = useFirebaseAuth();
+  const {toast} = useToast();
+
+  const handleSignIn = async () => {
+    try {
+      await signInWithGoogle(auth);
+    } catch (error: any) {
+      let description = "An unknown error occurred during sign-in.";
+      if (error.code === 'auth/operation-not-allowed' || error.code === 'auth/unauthorized-domain') {
+        description = "Google Sign-In is not enabled for this project. Please enable it in the Firebase console authentication settings.";
+      } else if (error.code === 'auth/popup-closed-by-user') {
+        description = "The sign-in window was closed. Please try again.";
+      } else if (error.code) {
+        description = `An unexpected error occurred: ${error.code}`;
+      }
+      toast({
+        title: 'Sign-In Failed',
+        description: description,
+        variant: 'destructive',
+      });
+    }
+  };
 
   if (loading) {
-    return <Skeleton className="w-10 h-10 sm:w-40" />;
+    return <Skeleton className="h-10 w-10 rounded-full sm:w-40 sm:rounded-md" />;
   }
 
   if (user && !user.isAnonymous) {
@@ -52,11 +74,11 @@ export function AuthButton() {
 
   return (
     <div className="flex">
-      <Button onClick={() => signInWithGoogle(auth)} className="hidden sm:flex">
+      <Button onClick={handleSignIn} className="hidden sm:flex">
         <Image src="/google-icon.svg" alt="Google" width={16} height={16} className="mr-2" />
         Sign in with Google
       </Button>
-      <Button onClick={() => signInWithGoogle(auth)} size="icon" variant="ghost" className="flex sm:hidden">
+      <Button onClick={handleSignIn} size="icon" variant="ghost" className="flex sm:hidden">
         <Image src="/google-icon.svg" alt="Google" width={20} height={20} />
         <span className="sr-only">Sign in with Google</span>
       </Button>
